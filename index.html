@@ -467,20 +467,22 @@ var qrcode=(function(){var P=function(x,w){var g=236,l=17,n=x,s=O[w],t=null,r=0,
            `V${y + r}A${r} ${r} 0 0 1 ${x + r} ${y}Z`;
   }
 
-  // Het luidsprekertje (88 x 84 ontwerpeenheden, de golfjes reiken tot x = 94,4)
-  const LUIDSPREKER_VLAK = "M2 32Q2 28 6 28H24L50 6Q56 1 56 8V76Q56 83 50 78L24 56H6Q2 56 2 52Z";
-  const LUIDSPREKER_GOLVEN = ["M64.3 31.7A16 16 0 0 1 64.3 52.3", "M73.4 24A28 28 0 0 1 73.4 60", "M82.6 16.3A40 40 0 0 1 82.6 67.7"];
-  const GOLF_DIKTE = 5;
+  // Het luidsprekertje (ontwerpeenheden): een stevige, afgeronde behuizing met drie golfjes.
+  // De behuizing is een gevulde vorm met een ronde streek van BODY_DIKTE, zodat alle hoeken zacht zijn.
+  const LUIDSPREKER_VLAK = "M10 33H25L48 14V70L25 51H10Z";
+  const LUIDSPREKER_GOLVEN = ["M62.4 32.6A14 14 0 0 1 62.4 51.4", "M70.6 25.3A25 25 0 0 1 70.6 58.7", "M78.8 17.9A36 36 0 0 1 78.8 66.1"];
+  const BODY_DIKTE = 6;
+  const GOLF_DIKTE = 6;
 
   function luidspreker(kleur) {
-    return `<path d="${LUIDSPREKER_VLAK}" fill="${kleur}"/>` +
+    return `<path d="${LUIDSPREKER_VLAK}" fill="${kleur}" stroke="${kleur}" stroke-width="${BODY_DIKTE}" stroke-linejoin="round"/>` +
       `<g fill="none" stroke="${kleur}" stroke-width="${GOLF_DIKTE}" stroke-linecap="round">` +
       LUIDSPREKER_GOLVEN.map(d => `<path d="${d}"/>`).join("") + `</g>`;
   }
 
   // Witte rand rondom het icoon: dezelfde vorm, maar dikker gestroked in het wit.
   function luidsprekerRand(dikte) {
-    return `<path d="${LUIDSPREKER_VLAK}" fill="#fff" stroke="#fff" stroke-width="${dikte}" stroke-linejoin="round"/>` +
+    return `<path d="${LUIDSPREKER_VLAK}" fill="#fff" stroke="#fff" stroke-width="${BODY_DIKTE + dikte}" stroke-linejoin="round"/>` +
       `<g fill="none" stroke="#fff" stroke-width="${GOLF_DIKTE + dikte}" stroke-linecap="round">` +
       LUIDSPREKER_GOLVEN.map(d => `<path d="${d}"/>`).join("") + `</g>`;
   }
@@ -489,11 +491,11 @@ var qrcode=(function(){var P=function(x,w){var g=236,l=17,n=x,s=O[w],t=null,r=0,
   // icoon ligt een witte rand van overal dezelfde dikte (RAND_ICOON, in modules). Het icoon staat precies in het
   // midden en wordt zo groot mogelijk gemaakt zonder dat meer dan MAX_WEG van de QR-code wegvalt
   // (foutherstel H vangt dat op).
-  // Echte afmetingen van het getekende icoon (inclusief de geluidsgolfjes): x 2..94.4, y 3.9..80.1
+  // Echte afmetingen van het getekende icoon (inclusief de geluidsgolfjes en de streekdikte)
   const MAX_WEG = 0.14;
   const RAND_ICOON = 0.7;
   const WEG_EXTRA = 0.3;                      // modules waarvan het midden binnen RAND_ICOON + dit valt, verdwijnen
-  const ICOON = { x0: 2, y0: 3.9, b: 92.4, h: 76.2 };
+  const ICOON = { x0: 7, y0: 11, b: 84, h: 62 };
   const MASKER_PPM = 10;                      // rekennauwkeurigheid: beeldpunten per module
 
   // Berekent voor een icoongrootte (s = modules per ontwerpeenheid) welke modules wegvallen.
@@ -508,7 +510,10 @@ var qrcode=(function(){var P=function(x,w){var g=236,l=17,n=x,s=O[w],t=null,r=0,
     const k = s * MASKER_PPM;
     cx.setTransform(k, 0, 0, k, pad * MASKER_PPM - ICOON.x0 * k, pad * MASKER_PPM - ICOON.y0 * k);
     cx.fillStyle = "#000"; cx.strokeStyle = "#000"; cx.lineWidth = GOLF_DIKTE; cx.lineCap = "round";
-    cx.fill(new Path2D(LUIDSPREKER_VLAK));
+    cx.lineJoin = "round";
+    cx.lineWidth = BODY_DIKTE;
+    cx.fill(new Path2D(LUIDSPREKER_VLAK)); cx.stroke(new Path2D(LUIDSPREKER_VLAK));
+    cx.lineWidth = GOLF_DIKTE;
     for (const d of LUIDSPREKER_GOLVEN) cx.stroke(new Path2D(d));
     const px = cx.getImageData(0, 0, W, H).data;
     const vol = (x, y) => x >= 0 && y >= 0 && x < W && y < H && px[(y * W + x) * 4 + 3] > 127;
