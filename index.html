@@ -221,14 +221,45 @@ var qrcode=(function(){var P=function(x,w){var g=236,l=17,n=x,s=O[w],t=null,r=0,
     }
   }
 
+  /* ---------- Tekst -> spreekbare tekst ----------
+     De stem leest tekens letterlijk voor ("€10" wordt "euroteken 10"). Daarom zetten we die hier om in gewone
+     woorden, vlak voordat de stem het uitspreekt. De QR-code zelf verandert hierdoor niet, dus oude kaartjes
+     blijven werken. Mist er een teken of eenheid? Voeg hem hieronder toe. */
+  const MUNT = { "€": "euro", "$": "dollar", "£": "pond" };
+  const EENHEID = { kg: "kilo", g: "gram", km: "kilometer", m: "meter", cm: "centimeter", mm: "millimeter", ml: "milliliter", l: "liter" };
+  function spreekbaar(t) {
+    return t
+      // duizendtallen: 1.000 -> 1000
+      .replace(/\b\d{1,3}(?:\.\d{3})+\b/g, m => m.replace(/\./g, ""))
+      // bedragen: €10 / € 10 / €2,50 / €10,- / 10€ -> "10 euro" / "2 euro 50"
+      .replace(/([€$£])\s*(\d+)(?:,(\d{2}|-))?/g, (m, sym, hele, cent) =>
+        hele + " " + MUNT[sym] + (cent && cent !== "-" && +cent ? " " + +cent : ""))
+      .replace(/(\d+(?:,\d+)?)\s*([€$£])/g, (m, n, sym) => n + " " + MUNT[sym])
+      .replace(/[€$£]/g, m => " " + MUNT[m] + " ")
+      // procenten, graden
+      .replace(/\s*%/g, " procent")
+      .replace(/\s*°\s*C\b/gi, " graden celsius")
+      .replace(/\s*°/g, " graden")
+      // snelheid en eenheden achter een getal: 5 km/u, 10 kg, 2 l
+      .replace(/(\d)\s*km\/u\b/gi, "$1 kilometer per uur")
+      .replace(/(\d)\s*(kg|km|cm|mm|ml|g|m|l)(?![\p{L}\p{N}])/giu, (m, n, e) => n + " " + EENHEID[e.toLowerCase()])
+      // losse tekens
+      .replace(/\ben\/of\b/gi, "en of")
+      .replace(/\s*&\s*/g, " en ")
+      .replace(/\s*\+\s*/g, " plus ")
+      .replace(/\s*=\s*/g, " is ")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
   function bouwZinnen(v, a) {
     return [
       "De vraag wordt nu afgespeeld.",
-      v,
+      spreekbaar(v),
       "Zet nu het fragment op pauze en beantwoord de vraag.",
       "Als je het antwoord hebt, kun je het fragment verder afspelen.",
       "Het antwoord op de vraag is:",
-      a
+      spreekbaar(a)
     ];
   }
 
