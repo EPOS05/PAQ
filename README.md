@@ -12,7 +12,7 @@ kunnen lezen.
 index.html           de hele site (kaartjes maken en luisteren)
 piper.js             de stem-software (Piper)
 piper/               onderdelen van Piper (WebAssembly)
-stem/stem.onnx       het stemmodel (zelf toevoegen, zie hieronder)
+stem/stem.onnx       het stemmodel
 stem/stem.onnx.json  de instellingen van het model
 stem/MODEL_CARD      licentie van de stem
 piper-entry.js       bron waaruit piper.js is gebouwd
@@ -22,6 +22,8 @@ piper-entry.js       bron waaruit piper.js is gebouwd
 
 Download een stem van [Piper voices](https://huggingface.co/rhasspy/piper-voices/tree/main/nl) (`.onnx`
 en `.onnx.json`), hernoem ze naar `stem.onnx` en `stem.onnx.json` en zet ze in de map `stem/`.
+Verhoog daarna `STEM_VERSIE` bovenin het script in `index.html` (bijvoorbeeld van `"1"` naar `"2"`), zodat telefoons de nieuwe stem ophalen
+in plaats van de oude uit hun geheugen.
 
 ## Piper opnieuw bouwen
 
@@ -47,4 +49,4 @@ onder de GPL valt. De stem in `stem/` is "pim" (medium, nl_NL) van [Piper voices
 - [piper-wasm](https://github.com/diffusionstudio/piper-wasm) 1.0.0 (MIT) met eSpeak NG (GPL) voor de uitspraak.
 - [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) 1.18.0 (MIT).
   `piper.js` bevat onnxruntime-web en piper-wasm.
-- [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) 1.4.4 (MIT): QR-codes maken, via cdnjs geladen.
+- [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) 1.4.4 (MIT): QR-codes maken, ingebouwd in `index.html`.
