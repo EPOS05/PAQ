@@ -467,43 +467,75 @@ var qrcode=(function(){var P=function(x,w){var g=236,l=17,n=x,s=O[w],t=null,r=0,
            `V${y + r}A${r} ${r} 0 0 1 ${x + r} ${y}Z`;
   }
 
+  // Het luidsprekertje (88 x 84 ontwerpeenheden, de golfjes reiken tot x = 94,4)
+  const LUIDSPREKER_VLAK = "M2 32Q2 28 6 28H24L50 6Q56 1 56 8V76Q56 83 50 78L24 56H6Q2 56 2 52Z";
+  const LUIDSPREKER_GOLVEN = ["M64.3 31.7A16 16 0 0 1 64.3 52.3", "M73.4 24A28 28 0 0 1 73.4 60", "M82.6 16.3A40 40 0 0 1 82.6 67.7"];
+  const GOLF_DIKTE = 5;
+
   function luidspreker(kleur) {
-    // viewBox 0 0 88 84
-    return `<path d="M2 32Q2 28 6 28H24L50 6Q56 1 56 8V76Q56 83 50 78L24 56H6Q2 56 2 52Z" fill="${kleur}"/>` +
-      `<g fill="none" stroke="${kleur}" stroke-width="5" stroke-linecap="round">` +
-      `<path d="M64.3 31.7A16 16 0 0 1 64.3 52.3"/>` +
-      `<path d="M73.4 24A28 28 0 0 1 73.4 60"/>` +
-      `<path d="M82.6 16.3A40 40 0 0 1 82.6 67.7"/></g>`;
+    return `<path d="${LUIDSPREKER_VLAK}" fill="${kleur}"/>` +
+      `<g fill="none" stroke="${kleur}" stroke-width="${GOLF_DIKTE}" stroke-linecap="round">` +
+      LUIDSPREKER_GOLVEN.map(d => `<path d="${d}"/>`).join("") + `</g>`;
   }
 
-  // Het icoon staat in een rechthoek van hele modules (die modules blijven leeg), met aan alle vier de
-  // kanten precies dezelfde witte rand (RAND_ICOON, in modules). Het icoon wordt zo groot mogelijk
-  // gemaakt zonder dat meer dan MAX_WEG van de QR-code wegvalt (foutherstel H vangt dat op).
+  // Witte rand rondom het icoon: dezelfde vorm, maar dikker gestroked in het wit.
+  function luidsprekerRand(dikte) {
+    return `<path d="${LUIDSPREKER_VLAK}" fill="#fff" stroke="#fff" stroke-width="${dikte}" stroke-linejoin="round"/>` +
+      `<g fill="none" stroke="#fff" stroke-width="${GOLF_DIKTE + dikte}" stroke-linecap="round">` +
+      LUIDSPREKER_GOLVEN.map(d => `<path d="${d}"/>`).join("") + `</g>`;
+  }
+
+  // Het icoon volgt zijn eigen vorm: alleen de modules vlak bij het luidsprekertje vallen weg, en rondom het
+  // icoon ligt een witte rand van overal dezelfde dikte (RAND_ICOON, in modules). Het icoon staat precies in het
+  // midden en wordt zo groot mogelijk gemaakt zonder dat meer dan MAX_WEG van de QR-code wegvalt
+  // (foutherstel H vangt dat op).
   // Echte afmetingen van het getekende icoon (inclusief de geluidsgolfjes): x 2..94.4, y 3.9..80.1
-  const MAX_WEG = 0.15;
+  const MAX_WEG = 0.14;
   const RAND_ICOON = 0.7;
+  const WEG_EXTRA = 0.3;                      // modules waarvan het midden binnen RAND_ICOON + dit valt, verdwijnen
   const ICOON = { x0: 2, y0: 3.9, b: 92.4, h: 76.2 };
+  const MASKER_PPM = 10;                      // rekennauwkeurigheid: beeldpunten per module
+
+  // Berekent voor een icoongrootte (s = modules per ontwerpeenheid) welke modules wegvallen.
+  function icoonPlan(n, s) {
+    const gw = ICOON.b * s, gh = ICOON.h * s;
+    const R = RAND_ICOON + WEG_EXTRA;
+    const pad = R + 1;
+    const W = Math.ceil((gw + 2 * pad) * MASKER_PPM), H = Math.ceil((gh + 2 * pad) * MASKER_PPM);
+    const cv = document.createElement("canvas");
+    cv.width = W; cv.height = H;
+    const cx = cv.getContext("2d", { willReadFrequently: true });
+    const k = s * MASKER_PPM;
+    cx.setTransform(k, 0, 0, k, pad * MASKER_PPM - ICOON.x0 * k, pad * MASKER_PPM - ICOON.y0 * k);
+    cx.fillStyle = "#000"; cx.strokeStyle = "#000"; cx.lineWidth = GOLF_DIKTE; cx.lineCap = "round";
+    cx.fill(new Path2D(LUIDSPREKER_VLAK));
+    for (const d of LUIDSPREKER_GOLVEN) cx.stroke(new Path2D(d));
+    const px = cx.getImageData(0, 0, W, H).data;
+    const vol = (x, y) => x >= 0 && y >= 0 && x < W && y < H && px[(y * W + x) * 4 + 3] > 127;
+    const X0 = n / 2 - gw / 2 - pad, Y0 = n / 2 - gh / 2 - pad;      // modulecoördinaten van beeldpunt (0,0)
+    const rp = Math.ceil(R * MASKER_PPM);
+    const wegSet = new Set();
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+      const x = Math.round((c + 0.5 - X0) * MASKER_PPM), y = Math.round((r + 0.5 - Y0) * MASKER_PPM);
+      if (x < -rp || y < -rp || x > W + rp || y > H + rp) continue;
+      let geraakt = false;
+      for (let dy = -rp; dy <= rp && !geraakt; dy++) for (let dx = -rp; dx <= rp; dx++) {
+        if (dx * dx + dy * dy <= rp * rp && vol(x + dx, y + dy)) { geraakt = true; break; }
+      }
+      if (geraakt) wegSet.add(r * n + c);
+    }
+    return { s, gw, gh, deel: wegSet.size / (n * n), inLogo: (r, c) => wegSet.has(r * n + c) };
+  }
 
   function icoonGebied(n) {
-    const verhouding = ICOON.h / ICOON.b;
-    let beste = null;
-    for (const tolerantie of [0.03, 0.06, 0.12]) {         // hoeveel het icoon hooguit mag worden uitgerekt
-      for (let w = 4; w <= n; w++) for (let h = 4; h <= n; h++) {
-        if (w * h / (n * n) > MAX_WEG) continue;
-        const iw = w - 2 * RAND_ICOON, ih = h - 2 * RAND_ICOON;
-        if (iw <= 0 || ih <= 0) continue;
-        const v = Math.abs(ih / iw / verhouding - 1);
-        if (v > tolerantie) continue;
-        const scheef = (w % 2 !== n % 2 ? 1 : 0) + (h % 2 !== n % 2 ? 1 : 0);   // as die een halve module naast het midden valt
-        const beter = !beste || w * h > beste.w * beste.h ||
-          (w * h === beste.w * beste.h && (scheef < beste.scheef || (scheef === beste.scheef && v < beste.v)));
-        if (beter) beste = { w, h, v, scheef, iw, ih };
-      }
-      if (beste) break;
+    let lo = 0.02, hi = (0.7 * n) / ICOON.b;                 // zoek de grootste grootte die binnen MAX_WEG blijft
+    let beste = icoonPlan(n, lo);
+    for (let i = 0; i < 14; i++) {
+      const mid = (lo + hi) / 2;
+      const plan = icoonPlan(n, mid);
+      if (plan.deel <= MAX_WEG) { lo = mid; beste = plan; } else hi = mid;
     }
-    const c0 = Math.floor((n - beste.w) / 2), r0 = Math.floor((n - beste.h) / 2);
-    const inLogo = (r, c) => c >= c0 && c < c0 + beste.w && r >= r0 && r < r0 + beste.h;
-    return { c0, r0, w: beste.w, h: beste.h, iw: beste.iw, ih: beste.ih, inLogo };
+    return beste;
   }
 
   function maakSvg(segmenten) {
@@ -540,9 +572,10 @@ var qrcode=(function(){var P=function(x,w){var g=236,l=17,n=x,s=O[w],t=null,r=0,
       `<path fill-rule="evenodd" d="${afgerond(x, y, 7, 7, 2.2)}${afgerond(x + 1, y + 1, 5, 5, 1.3)}${afgerond(x + 2, y + 2, 3, 3, 0.9)}"/>`;
     const zoekers = zoeker(0, 0) + zoeker(n - 7, 0) + zoeker(0, n - 7);
 
-    // icoon in het midden
-    const sx = g.iw / ICOON.b, sy = g.ih / ICOON.h;
-    const icoonSvg = `<g data-blok="${g.c0},${g.r0},${g.w},${g.h}" transform="translate(${g.c0 + RAND_ICOON - ICOON.x0 * sx} ${g.r0 + RAND_ICOON - ICOON.y0 * sy}) scale(${sx} ${sy})">${luidspreker(kleur)}</g>`;
+    // icoon precies in het midden, met een witte rand van gelijke dikte eromheen
+    const tx = n / 2 - g.gw / 2 - ICOON.x0 * g.s, ty = n / 2 - g.gh / 2 - ICOON.y0 * g.s;
+    const icoonSvg = `<g data-icoon="${g.s}" transform="translate(${tx} ${ty}) scale(${g.s})">` +
+      luidsprekerRand(2 * RAND_ICOON / g.s) + luidspreker(kleur) + `</g>`;
 
     return `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600" viewBox="0 0 ${totaal} ${totaal}" data-n="${n}">` +
       `<rect width="${totaal}" height="${totaal}" fill="#fff"/>` +
