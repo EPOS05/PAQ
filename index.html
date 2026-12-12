@@ -243,7 +243,8 @@ var qrcode=(function(){var P=function(x,w){var g=236,l=17,n=x,s=O[w],t=null,r=0,
   const STEM_VERSIE = "1";
   const PIPER_MODEL = "stem/stem.onnx?v=" + STEM_VERSIE;
   const PIPER_JSON = "stem/stem.onnx.json?v=" + STEM_VERSIE;
-  const AUDIO_CACHE = "pz-audio-v" + STEM_VERSIE;
+  const AUDIO_VERSIE = "2";                    // verander dit als de opbouw van het geluid verandert (bijv. de pauzes)
+  const AUDIO_CACHE = "pz-audio-v" + STEM_VERSIE + "-" + AUDIO_VERSIE;
   const VASTLOOP_MS = 45000;                   // geen vooruitgang zo lang -> pagina opnieuw laden
   const MAX_HERLADEN = 3;                      // daarna: foutmelding met knop
 
@@ -284,10 +285,34 @@ var qrcode=(function(){var P=function(x,w){var g=236,l=17,n=x,s=O[w],t=null,r=0,
   }
 
   // Alle zinnen achter elkaar in één geluidsbestand, met rustpauzes ertussen.
+  // Een zin wordt bij leestekens in stukjes gehakt, zodat er een korte stilte valt na een komma, punt of
+  // vraagteken. Alleen bij een leesteken dat voor een spatie of aan het einde staat; "2,50" blijft dus heel.
+  const LEESTEKEN_PAUZE = { ",": 0.3, ";": 0.4, ":": 0.4, ".": 0.6, "!": 0.6, "?": 0.6 };
+  function splitsZin(z) {
+    const delen = [];
+    let cur = "";
+    for (let i = 0; i < z.length; i++) {
+      cur += z[i];
+      if (LEESTEKEN_PAUZE[z[i]] !== undefined && (i === z.length - 1 || /\s/.test(z[i + 1]))) {
+        delen.push({ tekst: cur.trim(), pauze: LEESTEKEN_PAUZE[z[i]] });
+        cur = "";
+      }
+    }
+    if (cur.trim()) delen.push({ tekst: cur.trim(), pauze: 0 });
+    return delen.filter(d => /[\p{L}\p{N}]/u.test(d.tekst));
+  }
+
   async function maakGeluid(zinnen, maker) {
-    const stuk = [];
-    for (const z of zinnen) stuk.push(leesWav(await maker(z)));
-    const f = stuk[0];
+    const stuk = [];                                   // per zin: lijst van { wav, pauze }
+    for (const z of zinnen) {
+      const delen = splitsZin(z);
+      const lijst = [];
+      for (const d of delen) lijst.push({ wav: leesWav(await maker(d.tekst)), pauze: d.pauze });
+      if (!lijst.length) lijst.push({ wav: leesWav(await maker(z)), pauze: 0 });
+      lijst[lijst.length - 1].pauze = 0;               // na de zin zelf komt de vaste pauze hieronder
+      stuk.push(lijst);
+    }
+    const f = stuk[0][0].wav;
     const bps = f.rate * f.ch * f.bits / 8;
     const blok = f.ch * f.bits / 8;
     const stilte = s => { const a = new Uint8Array(Math.round(s * f.rate) * blok); if (f.bits === 8) a.fill(128); return a; };
@@ -297,7 +322,11 @@ var qrcode=(function(){var P=function(x,w){var g=236,l=17,n=x,s=O[w],t=null,r=0,
     let bytes = 0;
     const voeg = a => { delen.push(a); bytes += a.length; };
     voeg(stilte(0.2));
-    zinnen.forEach((z, n) => { zinStart.push(bytes / bps); voeg(stuk[n].data); voeg(stilte(pauzes[n] || 0.4)); });
+    zinnen.forEach((z, n) => {
+      zinStart.push(bytes / bps);
+      for (const d of stuk[n]) { voeg(d.wav.data); if (d.pauze) voeg(stilte(d.pauze)); }
+      voeg(stilte(pauzes[n] || 0.4));
+    });
     const kop = new DataView(new ArrayBuffer(44));
     const tekst = (o, t) => { for (let k = 0; k < t.length; k++) kop.setUint8(o + k, t.charCodeAt(k)); };
     tekst(0, "RIFF"); kop.setUint32(4, 36 + bytes, true); tekst(8, "WAVE"); tekst(12, "fmt ");
