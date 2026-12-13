@@ -614,10 +614,28 @@ var qrcode=(function(){var P=function(x,w){var g=236,l=17,n=x,s=O[w],t=null,r=0,
   const BODY_DIKTE = 6;
   const GOLF_DIKTE = 6;
 
-  function luidspreker(kleur) {
-    return `<path d="${LUIDSPREKER_VLAK}" fill="${kleur}" stroke="${kleur}" stroke-width="${BODY_DIKTE}" stroke-linejoin="round"/>` +
-      `<g fill="none" stroke="${kleur}" stroke-width="${GOLF_DIKTE}" stroke-linecap="round">` +
+  // Donker randje om het icoon, zodat een lichte kleur (bijv. geel) op het witte vlak zichtbaar blijft.
+  // Het icoon in de randkleur ligt eronder en steekt een klein stukje naar buiten (RANDJE_BUITEN), het icoon in
+  // de gekozen kleur ligt erbovenop en is aan alle kanten smaller. Zo is het randje RANDJE_DIK dik, maar blijft de
+  // kleur zelf lekker dik. RANDJE_BUITEN is in modules en blijft ruim binnen de witte rand (RAND_ICOON) om het
+  // icoon, die zelf weer ruim binnen de QR-modules blijft die wegvallen: het randje raakt de QR dus nooit.
+  // Bij zwart is geen randje nodig.
+  const RANDJE_KLEUR = "#262626";
+  const RANDJE_DIK = 2.4;                     // dikte van het randje in ontwerpeenheden (de lijnen zijn 6 dik)
+  const RANDJE_BUITEN = 0.3;                  // zoveel modules steekt het randje buiten het oorspronkelijke icoon uit
+  const isZwart = k => /^#0{3}(0{3})?$/.test(String(k).trim());
+
+  function luidsprekerLaag(kleur, dunner) {
+    return `<path d="${LUIDSPREKER_VLAK}" fill="${kleur}" stroke="${kleur}" stroke-width="${BODY_DIKTE - dunner}" stroke-linejoin="round"/>` +
+      `<g fill="none" stroke="${kleur}" stroke-width="${GOLF_DIKTE - dunner}" stroke-linecap="round">` +
       LUIDSPREKER_GOLVEN.map(d => `<path d="${d}"/>`).join("") + `</g>`;
+  }
+
+  // dik = dikte van het randje, buiten = hoeveel het randje buiten het oorspronkelijke icoon uitsteekt (beide in
+  // ontwerpeenheden); dik = 0 geeft het icoon zonder randje
+  function luidspreker(kleur, dik = 0, buiten = 0) {
+    if (dik <= 0) return luidsprekerLaag(kleur, 0);
+    return luidsprekerLaag(RANDJE_KLEUR, -2 * buiten) + luidsprekerLaag(kleur, 2 * (dik - buiten));
   }
 
   // Witte rand rondom het icoon: dezelfde vorm, maar dikker gestroked in het wit.
@@ -720,7 +738,7 @@ var qrcode=(function(){var P=function(x,w){var g=236,l=17,n=x,s=O[w],t=null,r=0,
     // icoon precies in het midden, met een witte rand van gelijke dikte eromheen
     const tx = n / 2 - g.gw / 2 - ICOON.x0 * g.s, ty = n / 2 - g.gh / 2 - ICOON.y0 * g.s;
     const icoonSvg = `<g data-icoon="${g.s}" transform="translate(${tx} ${ty}) scale(${g.s})">` +
-      luidsprekerRand(2 * RAND_ICOON / g.s) + luidspreker(iconKleur) + `</g>`;
+      luidsprekerRand(2 * RAND_ICOON / g.s) + luidspreker(iconKleur, isZwart(iconKleur) ? 0 : RANDJE_DIK, RANDJE_BUITEN / g.s) + `</g>`;
 
     return `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600" viewBox="0 0 ${totaal} ${totaal}" data-n="${n}">` +
       `<rect width="${totaal}" height="${totaal}" fill="#fff"/>` +
