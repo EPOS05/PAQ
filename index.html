@@ -270,7 +270,7 @@ var qrcode=(function(){var P=function(x,w){var g=236,l=17,n=x,s=O[w],t=null,r=0,
   const STEM_VERSIE = "1";
   const PIPER_MODEL = "stem/stem.onnx?v=" + STEM_VERSIE;
   const PIPER_JSON = "stem/stem.onnx.json?v=" + STEM_VERSIE;
-  const AUDIO_VERSIE = "2";                    // verander dit als de opbouw van het geluid verandert (bijv. de pauzes)
+  const AUDIO_VERSIE = "3";                    // verander dit als de opbouw van het geluid verandert (bijv. de pauzes)
   const AUDIO_CACHE = "pz-audio-v" + STEM_VERSIE + "-" + AUDIO_VERSIE;
   const VASTLOOP_MS = 45000;                   // geen vooruitgang zo lang -> pagina opnieuw laden
   const MAX_HERLADEN = 3;                      // daarna: foutmelding met knop
@@ -326,7 +326,23 @@ var qrcode=(function(){var P=function(x,w){var g=236,l=17,n=x,s=O[w],t=null,r=0,
       }
     }
     if (cur.trim()) delen.push({ tekst: cur.trim(), pauze: 0 });
-    return delen.filter(d => /[\p{L}\p{N}]/u.test(d.tekst));
+    const echt = delen.filter(d => /[\p{L}\p{N}]/u.test(d.tekst));
+    // Een stukje van één of twee woorden ("Nee!", "Ja.") wordt als losse zin door Piper vaak raar uitgesproken.
+    // Daarom plakken we het aan het volgende stuk (of, als het de laatste is, aan het vorige).
+    const woorden = t => (t.match(/[\p{L}\p{N}]+/gu) || []).length;
+    const uit = [];
+    for (let i = 0; i < echt.length; i++) {
+      let d = echt[i];
+      while (woorden(d.tekst) <= 2 && i + 1 < echt.length) {
+        const nxt = echt[++i];
+        d = { tekst: d.tekst + " " + nxt.tekst, pauze: nxt.pauze };
+      }
+      if (woorden(d.tekst) <= 2 && uit.length) {
+        const vorig = uit[uit.length - 1];
+        vorig.tekst += " " + d.tekst; vorig.pauze = d.pauze;
+      } else uit.push(d);
+    }
+    return uit;
   }
 
   async function maakGeluid(zinnen, maker) {
