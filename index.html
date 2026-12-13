@@ -27,6 +27,16 @@
   #maker .hoofdknop { width: 100%; margin: 1.3rem 0 0; }
   #maker .tweede { background: var(--wit); color: var(--paars); }
   #maker .tweede:hover { background: var(--paars); color: var(--wit); }
+  .kleurrij { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-top: 1.2rem; }
+  .schakel { display: inline-flex; align-items: center; gap: .7rem; margin: 0; cursor: pointer; font-weight: 700; user-select: none; }
+  .schakel input { position: absolute; opacity: 0; width: 0; height: 0; }
+  .schakel .spoor { position: relative; flex: none; width: 3.1rem; height: 1.8rem; border-radius: 1rem; background: #cfd6de; transition: background .15s; }
+  .schakel .spoor::after { content: ""; position: absolute; top: 3px; left: 3px; width: calc(1.8rem - 6px); height: calc(1.8rem - 6px); border-radius: 50%; background: var(--wit); box-shadow: 0 1px 3px rgba(34,34,93,.3); transition: transform .15s; }
+  .schakel input:checked + .spoor { background: var(--paars); }
+  .schakel input:checked + .spoor::after { transform: translateX(1.3rem); }
+  .schakel input:focus-visible + .spoor { outline: 3px solid var(--roze); outline-offset: 2px; }
+  #maker input[type=color] { width: 3.6rem; height: 2.6rem; padding: 3px; border: 2px solid #cfd6de; border-radius: 10px; background: var(--wit); cursor: pointer; }
+  #maker input[type=color]:focus-visible { outline: 3px solid var(--roze); outline-offset: 2px; }
   #qr { text-align: center; }
   #qr svg, #qr img { width: 100%; max-width: 360px; height: auto; display: block; margin: 0 auto; }
   #acties .knoppen { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1.1rem; }
@@ -80,6 +90,14 @@
     <input type="text" id="vraag" autocomplete="off">
     <label for="antwoord">Wat is het antwoord?</label>
     <input type="text" id="antwoord" autocomplete="off">
+    <div class="kleurrij">
+      <label class="schakel" for="kleuraan">
+        <input type="checkbox" id="kleuraan" role="switch">
+        <span class="spoor" aria-hidden="true"></span>
+        <span>Kleur voor het icoon</span>
+      </label>
+      <input type="color" id="iconkleur" value="#443089" class="hidden" aria-label="Kies de kleur van het icoon">
+    </div>
     <button id="maak" class="hoofdknop">QR-code maken</button>
   </div>
 
@@ -223,8 +241,30 @@ var qrcode=(function(){var P=function(x,w){var g=236,l=17,n=x,s=O[w],t=null,r=0,
      blijven werken. Mist er een teken of eenheid? Voeg hem hieronder toe. */
   const MUNT = { "€": "euro", "$": "dollar", "£": "pond" };
   const EENHEID = { kg: "kilo", g: "gram", km: "kilometer", m: "meter", cm: "centimeter", mm: "millimeter", ml: "milliliter", l: "liter" };
+  const AFKORTING = {
+    "bijv.": "bijvoorbeeld", "bv.": "bijvoorbeeld", "b.v.": "bijvoorbeeld", "enz.": "enzovoort", "etc.": "et cetera",
+    "o.a.": "onder andere", "e.a.": "en andere", "e.d.": "en dergelijke", "d.w.z.": "dat wil zeggen",
+    "m.a.w.": "met andere woorden", "m.b.t.": "met betrekking tot", "t.o.v.": "ten opzichte van",
+    "i.v.m.": "in verband met", "n.a.v.": "naar aanleiding van", "i.p.v.": "in plaats van", "d.m.v.": "door middel van",
+    "m.n.": "met name", "t.m.": "tot en met", "a.s.": "aanstaande", "a.u.b.": "alstublieft", "z.s.m.": "zo snel mogelijk",
+    "ca.": "circa", "evt.": "eventueel", "max.": "maximaal", "nr.": "nummer", "tel.": "telefoon",
+    "mevr.": "mevrouw", "dhr.": "meneer", "zgn.": "zogenaamd"
+  };
+  const esc = x => x.replace(/[.*+?^${}()|[\]\\\/]/g, "\\$&");
+  // Afkortingen met meerdere punten (o.a.) mogen de laatste punt missen. Een afkorting staat los van andere letters.
+  const AFKORTING_RE = new RegExp("(^|[^\\p{L}\\p{N}])(" + Object.keys(AFKORTING)
+    .sort((x, y) => y.length - x.length)
+    .map(k => (k.split(".").length > 2 ? esc(k).replace(/\\\.$/, "\\.?") : esc(k))).join("|") + ")(?![\\p{L}\\p{N}])", "giu");
+
   function spreekbaar(t) {
     return t
+      // afkortingen: bijv. -> bijvoorbeeld
+      .replace(AFKORTING_RE, (m, voor, afk) => voor + (AFKORTING[afk.toLowerCase()] || AFKORTING[afk.toLowerCase() + "."]))
+      // tijden: 10:30 -> "10 uur 30", 10:00 -> "10 uur", 10.30 uur -> "10 uur 30"
+      .replace(/(^|[^\p{L}\p{N}:.])(\d{1,2}):(\d{2})(?![\p{N}:])(?:\s*uur\b)?/giu, (m, voor, u, min) =>
+        +u <= 24 && +min <= 59 ? voor + u + " uur" + (+min ? " " + +min : "") : m)
+      .replace(/(^|[^\p{L}\p{N}:.])(\d{1,2})\.(\d{2})\s*uur\b/giu, (m, voor, u, min) =>
+        +u <= 24 && +min <= 59 ? voor + u + " uur" + (+min ? " " + +min : "") : m)
       // duizendtallen: 1.000 -> 1000
       .replace(/\b\d{1,3}(?:\.\d{3})+\b/g, m => m.replace(/\./g, ""))
       // bedragen: €10 / € 10 / €2,50 / €10,- / 10€ -> "10 euro" / "2 euro 50"
@@ -643,8 +683,8 @@ var qrcode=(function(){var P=function(x,w){var g=236,l=17,n=x,s=O[w],t=null,r=0,
     return beste;
   }
 
-  function maakSvg(segmenten) {
-    const kleur = "#000000";
+  function maakSvg(segmenten, iconKleur = "#000000") {
+    const kleur = "#000000";                       // de QR-blokjes blijven altijd zwart, zodat de code goed te scannen is
     const qr = qrcode(0, "H");
     for (const [data, modus] of segmenten) qr.addData(data, modus);
     qr.make();
@@ -680,7 +720,7 @@ var qrcode=(function(){var P=function(x,w){var g=236,l=17,n=x,s=O[w],t=null,r=0,
     // icoon precies in het midden, met een witte rand van gelijke dikte eromheen
     const tx = n / 2 - g.gw / 2 - ICOON.x0 * g.s, ty = n / 2 - g.gh / 2 - ICOON.y0 * g.s;
     const icoonSvg = `<g data-icoon="${g.s}" transform="translate(${tx} ${ty}) scale(${g.s})">` +
-      luidsprekerRand(2 * RAND_ICOON / g.s) + luidspreker(kleur) + `</g>`;
+      luidsprekerRand(2 * RAND_ICOON / g.s) + luidspreker(iconKleur) + `</g>`;
 
     return `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600" viewBox="0 0 ${totaal} ${totaal}" data-n="${n}">` +
       `<rect width="${totaal}" height="${totaal}" fill="#fff"/>` +
@@ -739,6 +779,18 @@ var qrcode=(function(){var P=function(x,w){var g=236,l=17,n=x,s=O[w],t=null,r=0,
   } else {
     // Maak-modus
     if (location.protocol === "file:") document.getElementById("warn").classList.remove("hidden");
+    // Kleur van het icoon: schakelaar uit = zwart, aan = zelf een kleur kiezen.
+    // Verander je dit nadat de QR-code er al staat, dan wordt hij meteen opnieuw getekend.
+    const maakKnop = document.getElementById("maak");
+    const kleurAan = document.getElementById("kleuraan");
+    const kleurKiezer = document.getElementById("iconkleur");
+    const iconKleur = () => (kleurAan.checked ? kleurKiezer.value : "#000000");
+    const opnieuw = () => {
+      const klaar = !document.getElementById("acties").classList.contains("hidden");
+      if (klaar && document.getElementById("vraag").value.trim() && document.getElementById("antwoord").value.trim()) maakKnop.onclick();
+    };
+    kleurAan.onchange = () => { kleurKiezer.classList.toggle("hidden", !kleurAan.checked); opnieuw(); };
+    kleurKiezer.oninput = opnieuw;
     document.getElementById("maak").onclick = () => {
       const v = document.getElementById("vraag").value.trim();
       const a = document.getElementById("antwoord").value.trim();
@@ -762,7 +814,7 @@ var qrcode=(function(){var P=function(x,w){var g=236,l=17,n=x,s=O[w],t=null,r=0,
       } else {
         segmenten = [[basis + "?", "Byte"], [payload, "Alphanumeric"]];
       }
-      const svg = maakSvg(segmenten);
+      const svg = maakSvg(segmenten, iconKleur());
 
       // Tonen als gewoon plaatje (PNG), zodat je er rechtsklik op kunt doen. Lukt dat niet, dan tonen we de tekening.
       const qrBox = document.getElementById("qr");
