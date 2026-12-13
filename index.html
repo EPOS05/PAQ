@@ -734,13 +734,22 @@ var qrcode=(function(){var P=function(x,w){var g=236,l=17,n=x,s=O[w],t=null,r=0,
 
       const basis = location.href.split(/[?#]/)[0];
       const payload = PZ.codeer(v, a);
-      // Adres in stukjes: schema + domein mogen hoofdletters hebben (kost minder ruimte in de QR-code),
-      // het pad niet (dat is hoofdlettergevoelig).
+      // Adres in stukjes, zo zuinig mogelijk opgeslagen:
+      //  - schema + domein mogen hoofdletters hebben (niet hoofdlettergevoelig) en gaan in de zuinige manier;
+      //  - staat het pad ook al helemaal in hoofdletters (bijv. /PAQ/), dan mag het daar gewoon bij;
+      //  - bevat het pad kleine letters (bijv. /PrismaAudioQR/), dan blijft het precies zoals het is, als gewone tekst.
       const m = basis.match(/^(https?:\/\/[^\/]+)(\/.*)?$/i);
       const hoofd = m ? m[1].toUpperCase() : "";
-      const segmenten = (m && /^[0-9A-Z $%*+\-.\/:]+$/.test(hoofd))
-        ? [[hoofd, "Alphanumeric"], [(m[2] || "/") + "?", "Byte"], [payload, "Alphanumeric"]]
-        : [[basis + "?", "Byte"], [payload, "Alphanumeric"]];
+      const pad = m ? (m[2] || "/") : "";
+      const zuinig = /^[0-9A-Z $%*+\-.\/:]+$/;          // tekens die de zuinige manier aankan
+      let segmenten;
+      if (m && zuinig.test(hoofd)) {
+        segmenten = zuinig.test(pad)
+          ? [[hoofd + pad, "Alphanumeric"], ["?", "Byte"], [payload, "Alphanumeric"]]
+          : [[hoofd, "Alphanumeric"], [pad + "?", "Byte"], [payload, "Alphanumeric"]];
+      } else {
+        segmenten = [[basis + "?", "Byte"], [payload, "Alphanumeric"]];
+      }
       const svg = maakSvg(segmenten);
 
       // Tonen als gewoon plaatje (PNG), zodat je er rechtsklik op kunt doen. Lukt dat niet, dan tonen we de tekening.
