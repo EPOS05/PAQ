@@ -16,15 +16,18 @@
   const TEMPLATES = [
     { titel: "Oplichting",  kleur: "#e5cb1f" },
     { titel: "Neprelaties", kleur: "#e3a225" },
-    { titel: "Ai",          kleur: "#458f42" }
+    { titel: "AI",          kleur: "#458f42" }
   ];
   const NIVEAUS = [["tent", "Makkelijk"], ["huis", "Gemiddeld"], ["gebouw", "Moeilijk"]];
 
   // Het niveau (plaatje linksboven) staat los van het onderwerp; de tent (makkelijk) is de standaard.
   const leeg = template => ({
-    titel: template ? template.titel : "", kleur: template ? template.kleur : "#443089", niveau: "tent",
+    template: !!template, titel: template ? template.titel : "", kleur: template ? template.kleur : "#443089", niveau: "tent",
     koptekst: "", teken: "", vraag: "", antwoord: "", goed: false, uitleg: "", klein: "", plaatje: "", plaatjeAchter: ""
   });
+
+  // Kaartjes die al eerder bewaard zijn hebben nog geen "template"-veld: herken ze aan titel en kleur.
+  const vanTemplate = k => k.template ?? TEMPLATES.some(t => t.titel.toLowerCase() === k.titel.toLowerCase() && t.kleur === k.kleur);
 
   const KOPTEKST = "ANTWOORD!";                   // standaardtekst boven de achterkant
 
@@ -360,11 +363,16 @@
   let open = null, ronde = 0, wachtTimer;
 
   const NAMEN = {
-    titel: "Titel en onderwerp", niveau: "Niveau", vraag: "Vraag", plaatje: "Plaatje bij de vraag (optioneel)", kleur: "Kleur van de rand",
-    qr: "QR-code", koptekst: "Tekst bovenaan", teken: "Waarschuwingsteken", antwoord: "Kort antwoord", uitleg: "Uitleg", klein: "Kleine tekst onderaan", plaatjeAchter: "Plaatje bij het antwoord (optioneel)"
+    titel: "Titel en onderwerp", niveau: "Niveau", vraag: "Vraag", plaatje: "Plaatje bij de vraag", kleur: "Kleur van de rand",
+    qr: "QR-code", koptekst: "Tekst bovenaan", teken: "Waarschuwingsteken", antwoord: "Kort antwoord", uitleg: "Uitleg", klein: "Kleine tekst onderaan", plaatjeAchter: "Plaatje bij het antwoord"
   };
   // Tekst in een vak dat nog leeg is (alleen op het scherm, niet in de PDF).
-  const LEEG = { titel: "Titel", vraag: "+ Vraag (voorgelezen)", plaatje: "+ Plaatje (optioneel)", qr: "QR", antwoord: "+ Antwoord (voorgelezen)", uitleg: "+ Uitleg (voorgelezen)", klein: "+ Kleine tekst (optioneel, voorgelezen)", plaatjeAchter: "+ Plaatje (optioneel)" };
+  const LEEG = { titel: "Titel", vraag: "+ Vraag", plaatje: "+ Plaatje", qr: "QR", antwoord: "+ Antwoord", uitleg: "+ Uitleg", klein: "+ Kleine tekst", plaatjeAchter: "+ Plaatje" };
+  // Deze velden leest de QR-code voor; op het scherm krijgen ze een luidsprekertje.
+  const GELEZEN = ["vraag", "antwoord", "uitleg", "klein"];
+  const SPEAKER = '<svg class="speaker" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+  // Regeltje bovenin het venster, zodat dit niet op het kaartje zelf hoeft te staan.
+  const UITLEG = { vraag: "", antwoord: "", uitleg: "", klein: "Optioneel. ", plaatje: "Optioneel.", plaatjeAchter: "Optioneel." };
 
   function teken() {
     clearTimeout(wachtTimer);
@@ -478,13 +486,17 @@
         if (teller.kleur === 1) b.innerHTML = VERF;
       } else if (v.knopje) {
         b.textContent = "+";
-        b.title = v.soort === "klein" ? "Kleine tekst onderaan (optioneel)" : NAMEN[v.soort];
+        b.title = NAMEN[v.soort];
       } else {
         b.innerHTML = rand(v.soort);
-        if (!vol) b.append(maak("span", { textContent: LEEG[v.soort] }));
+        if (!vol) {
+          const label = maak("span", { textContent: LEEG[v.soort] });
+          if (GELEZEN.includes(v.soort)) label.insertAdjacentHTML("beforeend", SPEAKER);
+          b.append(label);
+        }
       }
       if (open && open.i === i && open.soort === v.soort) b.classList.add("actief");
-      b.setAttribute("aria-label", NAMEN[v.soort]);
+      b.setAttribute("aria-label", NAMEN[v.soort] + (GELEZEN.includes(v.soort) ? " (wordt voorgelezen)" : ""));
       b.onclick = () => openVak(i, v.soort);
       if (["plaatje", "plaatjeAchter", "teken"].includes(v.soort)) {       // een foto erop slepen mag ook
         b.ondragover = e => e.preventDefault();
@@ -529,8 +541,7 @@
     const t = maak(regels ? "textarea" : "input", { id: "k-veld", value: kaartjes[open.i][veld] });
     if (regels) t.rows = regels; else t.type = "text";
     t.oninput = () => wijzig({ [veld]: t.value });
-    const gelezen = ["vraag", "antwoord", "uitleg", "klein"].includes(veld) ? " (wordt voorgelezen)" : "";
-    return [maak("label", { htmlFor: "k-veld", textContent: label + gelezen }), t];
+    return [maak("label", { htmlFor: "k-veld", textContent: label }), t];
   }
   // Rij knoppen waarvan er één gekozen is.
   function keuzes(opties, gekozen, kies, klas) {
@@ -600,7 +611,7 @@
         keuzes([[false, ["Rood (fout)"]], [true, ["Groen (goed)"]]], k.goed, w => wijzig({ goed: w }), "goedfout")];
     },
     uitleg: () => tekstveld("uitleg", "Waarom is dat het antwoord?", 4),
-    klein: () => tekstveld("klein", "Kleine tekst onderaan (optioneel)"),
+    klein: () => tekstveld("klein", "Kleine tekst onderaan"),
     koptekst(k) {
       const t = maak("input", { id: "k-veld", type: "text", value: k.koptekst || KOPTEKST, placeholder: KOPTEKST, maxLength: 40 });
       t.oninput = () => wijzig({ koptekst: t.value === KOPTEKST ? "" : t.value });
@@ -640,14 +651,25 @@
     return uit;
   }
 
-  const VOLGORDE = ["vraag", "antwoord", "uitleg", "klein"];     // de tekstvelden, in leesvolgorde
+  // De velden van "Volgende": eerst de voorkant, dan de achterkant, van boven naar beneden.
+  const VOLGORDE = ["titel", "niveau", "kleur", "vraag", "plaatje", "plaatjeAchter", "antwoord", "uitleg"];
 
   function vulVenster() {
     el("kop").textContent = `${NAMEN[open.soort]} \u00b7 kaartje ${open.i + 1}`;
     el("inhoud").replaceChildren(...EDITORS[open.soort](kaartjes[open.i]));
-    const volgende = VOLGORDE[VOLGORDE.indexOf(open.soort) + 1];
-    if (VOLGORDE.includes(open.soort) && volgende)
-      el("inhoud").append(knop(`Volgende: ${NAMEN[volgende].toLowerCase()} \u2192`, () => openVak(open.i, volgende), "breed volgende"));
+    el("kop").classList.toggle("schuin", open.soort === "klein");
+    const gelezen = GELEZEN.includes(open.soort);
+    if (gelezen || UITLEG[open.soort]) {
+      const regel = maak("p", { className: "hint regel", textContent: (UITLEG[open.soort] || "") + (gelezen ? "Wordt voorgelezen door de QR-code." : "") });
+      if (gelezen) regel.insertAdjacentHTML("afterbegin", SPEAKER);
+      el("inhoud").prepend(regel);
+    }
+    if (gelezen) el("inhoud").append(
+      maak("p", { className: "hint", textContent: "Tip: gebruik korte zinnen en makkelijke woorden. Stel één vraag tegelijk." }),
+      maak("p", { className: "hint", textContent: "Let op: gebruik geen namen of persoonlijke informatie van cliënten. Iedereen die de QR-code scant, kan dit horen." }));
+    const volgende = open.route[open.route.indexOf(open.soort) + 1];
+    if (volgende)
+      el("inhoud").append(knop(`Volgende: ${NAMEN[volgende].toLowerCase()} \u2192`, () => openVak(open.i, volgende, open.route), "breed volgende"));
   }
 
   // Vaste onderdelen van het ontwerp: eerst vragen, zolang de standaard er nog staat.
@@ -656,9 +678,14 @@
     teken: "Weet je zeker dat je het waarschuwingsteken wilt aanpassen?"
   };
 
-  async function openVak(i, soort) {
+  // Begin je verderop in het lijstje, dan gaat "Volgende" eerst naar nr. 1 en daarna de rest af (zonder je startveld).
+  // Bij een template staan titel en kleur al goed, dus die slaat "Volgende" dan over.
+  const routeVanaf = (k, start) => VOLGORDE.includes(start)
+    ? [start, ...VOLGORDE.filter(s => s !== start && !(vanTemplate(k) && (s === "titel" || s === "kleur")))] : [];
+
+  async function openVak(i, soort, route = routeVanaf(kaartjes[i], soort)) {
     if (BEVESTIG[soort] && !kaartjes[i][soort] && !await venster(BEVESTIG[soort], "Ja, aanpassen")) return;
-    nu = i; open = { i, soort };
+    nu = i; open = { i, soort, route };
     vulVenster();
     if (!el("venster").open) el("venster").showModal();
     const veld = document.getElementById("k-veld");
@@ -741,6 +768,7 @@
       if (typeof b[veld] === "string") k[veld] = b[veld];
     if (/^#[0-9a-f]{6}$/i.test(b.kleur)) k.kleur = b.kleur;
     k.goed = b.goed === true;
+    k.template = typeof b.template === "boolean" ? b.template : undefined;
     for (const veld of ["plaatje", "plaatjeAchter", "teken"]) k[veld] = plaatjeUit(b[veld]);
     return k;
   }

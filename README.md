@@ -3,7 +3,7 @@
 [Klik hier om naar de site te gaan](https://epos05.github.io/PAQ/)
 
 Maak een QR-kaartje met een vraag en een antwoord. Na het scannen spreekt de telefoon de vraag uit,
-vraagt om het fragment te pauzeren, en leest daarna het antwoord voor. Bedoeld voor cliënten die niet
+vraagt om op pauze te drukken, en leest daarna het antwoord voor. Bedoeld voor cliënten die niet
 kunnen lezen.
 
 ## Belangrijk: er zijn al kaartjes gedrukt
