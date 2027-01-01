@@ -6,10 +6,25 @@ Maak een QR-kaartje met een vraag en een antwoord. Na het scannen spreekt de tel
 vraagt om het fragment te pauzeren, en leest daarna het antwoord voor. Bedoeld voor cliënten die niet
 kunnen lezen.
 
+## Belangrijk: er zijn al kaartjes gedrukt
+
+Verander niets aan de QR-codes op een manier waardoor bestaande kaartjes niet meer werken. Zie de waarschuwing
+bovenaan het script in `index.html`. Wil je iets nieuws, voeg het dan toe naast de huidige manier.
+
+## Kaartjes maken
+
+Kaartjes delen of meenemen kan met "Kaartjes opslaan als bestand" en "Bestand openen". De kaartjesmaker is de hoofdpagina (onderaan zit een schakelaar voor alleen een QR-code).
+Bij een nieuw kaartje kies je een template (titel en kleur). Het niveau-icoon staat standaard op de tent;
+eigen iconen voeg je toe door op het icoon linksboven te klikken. Klik op een gestippeld vak op het kaartje om het in te vullen.
+Vier kaartjes per A4, met voor- en achterkant, als PDF te downloaden.
+Print op 100% (werkelijke grootte).
+
 ## Mappen en bestanden
 
 ```
 index.html           de hele site (kaartjes maken en luisteren)
+kaartjes.js          de kaartjesmaker
+kaart-onderdelen.js  plaatjes en lettertype (Noto Sans, SIL OFL) voor de kaartjes
 piper.js             de stem-software (Piper)
 piper/               onderdelen van Piper (WebAssembly)
 stem/stem.onnx       het stemmodel
