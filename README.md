@@ -16,7 +16,32 @@ stem/stem.onnx       het stemmodel
 stem/stem.onnx.json  de instellingen van het model
 stem/MODEL_CARD      licentie van de stem
 piper-entry.js       bron waaruit piper.js is gebouwd
+lokaal_server.py     kleine webserver om de site op je eigen pc te testen
+start-lokaal.bat     dubbelklik om die webserver te starten (Windows)
 ```
+
+## Lokaal testen op je pc
+
+Je hebt [Python](https://www.python.org/downloads/) nodig (vink tijdens het installeren "Add python.exe to PATH" aan).
+
+1. Dubbelklik op `start-lokaal.bat` (Mac/Linux: `python3 lokaal_server.py`).
+2. Je browser opent `http://localhost:8000/`. Dat is de site, net als online.
+3. Stoppen: sluit het zwarte venster (of druk op Ctrl+C).
+
+Open `index.html` niet door erop te dubbelklikken: dan blokkeert de browser het stemmodel en werkt het geluid niet.
+De server verandert niets aan de site of aan de QR-codes.
+
+**Een bestaand kaartje testen:** scan het kaartje, kopieer het adres en vervang alleen het begin
+`https://epos05.github.io` door `http://localhost:8000`. Plak het daarna in de browser op je pc.
+
+**Goed om te weten**
+- Een kaartje dat je via localhost maakt bevat het adres van je eigen computer en werkt niet op andere telefoons.
+  Maak kaartjes om uit te delen altijd op de echte site.
+- De eerste keer laden duurt even (het stemmodel is ongeveer 85 MB).
+- Geen geluid? Klik eerst op de afspeelknop en controleer het volume.
+- Wijzig je een bestand? Ververs de pagina met Ctrl+F5.
+- Testen op een telefoon kan alleen via de echte site (https), want `localhost` bestaat alleen op deze computer.
+- Werkt `start-lokaal.bat` niet? Dan is Python niet gevonden: installeer het (zie boven) en probeer opnieuw.
 
 ## Andere stem kiezen
 
