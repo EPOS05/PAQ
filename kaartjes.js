@@ -216,7 +216,8 @@
     // bogen met niveauplaatje en QR-code
     kwart(g, 0, 0, 0, Math.PI / 2);
     kwart(g, K.b, K.h, Math.PI, 1.5 * Math.PI);
-    const eigen = eigenIconen.find(i => i.id === k.niveau);
+    const picto = k.niveau.startsWith("picto-") && k.niveau.slice(6);
+    const eigen = picto && vormVan(picto) ? { url: pictoUrl([picto]) } : eigenIconen.find(i => i.id === k.niveau);
     const eigenPlaatje = eigen ? await laad(eigen.url).catch(() => null) : null;
     if (eigenPlaatje) inVak(g, eigenPlaatje, 1.8, 2.2, 17, 17);
     else {
@@ -585,7 +586,8 @@
       invoer.onchange = () => voegIcoonToe(invoer.files[0]);
       const uit = [keuzes(opties, k.niveau, n => { wijzig({ niveau: n }); vulVenster(); }, "groot"), invoer,
         knop("+ Eigen moeilijkheidsicoon toevoegen", () => invoer.click(), "breed"),
-        maak("p", { className: "hint", textContent: "Het beste werkt een zwart plaatje met een witte of doorzichtige achtergrond." })];
+        maak("p", { className: "hint", textContent: "Het beste werkt een zwart plaatje met een witte of doorzichtige achtergrond." }),
+        pictoLijst("Of gebruik een pictogram", [k.niveau.slice(6)], naam => { wijzig({ niveau: "picto-" + naam }); vulVenster(); })];
       if (eigenIconen.some(i => i.id === k.niveau)) uit.push(knop("Dit eigen icoon verwijderen", async () => {
         if (!await venster("Dit icoon verwijderen? Kaartjes die het gebruiken krijgen weer de tent.", "Verwijderen")) return;
         eigenIconen = eigenIconen.filter(i => i.id !== k.niveau);
@@ -637,6 +639,152 @@
     }
   };
 
+  // Zelfgetekende pictogrammen (viewBox 0 0 100 100), dus geen licentie van anderen nodig.
+  const PICTOGRAMMEN = [
+    ["Geld", '<circle cx="50" cy="50" r="40"/><path d="M66 34C50 22 33 34 33 50S50 78 66 66M22 44h30M22 57h28"/>'],
+    ["Telefoon", '<rect x="28" y="8" width="44" height="84" rx="9"/><path d="M43 80h14"/>'],
+    ["Bericht", '<path d="M10 20h80v50H44L24 87V70H10z"/><path d="M28 38h44M28 53h28"/>'],
+    ["Hulp vragen", '<circle cx="31" cy="27" r="13"/><circle cx="69" cy="27" r="13"/><path d="M9 88V68q0-18 22-18t22 18v20M47 88V68q0-18 22-18t22 18v20"/>'],
+    ["Stop", '<path d="M32 8h36l24 24v36L68 92H32L8 68V32z" fill="#c9302c" stroke="#c9302c"/><path d="M27 50h46" stroke="#fff" stroke-width="13"/>'],
+    ["Goed", '<circle cx="50" cy="50" r="41" fill="#14803c" stroke="#14803c"/><path d="M29 52l15 15 28-31" stroke="#fff" stroke-width="11"/>'],
+    ["Vraag", '<circle cx="50" cy="50" r="41"/><path d="M37 39q0-14 13-14t13 13q0 8-8 12t-5 12"/><path d="M50 75v1" stroke-width="10"/>'],
+    ["Wachtwoord", '<rect x="18" y="43" width="64" height="48" rx="7"/><path d="M31 43V29q0-20 19-20t19 20v14M50 61v13"/>'],
+    ["Verliefd", '<path d="M50 88C20 66 8 50 8 33q0-20 21-20 14 0 21 13 7-13 21-13 21 0 21 20c0 17-12 33-42 55z" fill="#c9302c" stroke="#c9302c"/>'],
+    ["Robot", '<rect x="18" y="30" width="64" height="56" rx="10"/><path d="M50 30V14M8 50v16M92 50v16M36 70h28"/><circle cx="50" cy="11" r="4"/><circle cx="36" cy="51" r="5"/><circle cx="64" cy="51" r="5"/>'],
+    ["Foto", '<rect x="8" y="18" width="84" height="64" rx="7"/><circle cx="33" cy="39" r="8"/><path d="M14 76l26-24 16 15 13-12 18 18"/>'],
+    ["Klikken", '<path d="M38 35l44 18-19 7-7 19z" fill="#000"/><path d="M27 10v13M8 29h13M12 11l10 10M47 13l-8 10M12 48l10-8"/>'],
+    ["Pinpas", '<rect x="7" y="22" width="86" height="58" rx="8"/><path d="M7 39h86" stroke-width="12"/><path d="M19 66h20"/>'],
+    ["E-mail", '<rect x="8" y="22" width="84" height="58" rx="6"/><path d="M11 27l39 30 39-30"/>'],
+    ["Pas op", '<path d="M50 9l43 78H7z" fill="#ffd21f"/><path d="M50 38v21M50 73v1" stroke-width="9"/>'],
+    ["Wachten", '<circle cx="50" cy="50" r="41"/><path d="M50 25v26l17 10"/>'],
+    ["Huis", '<path d="M8 50L50 13l42 37M19 43v45h62V43M41 88V62h18v26"/>'],
+    ["Blij", '<circle cx="50" cy="50" r="41"/><path d="M31 59q19 24 38 0M36 37v4M64 37v4"/>'],
+    ["Verdrietig", '<circle cx="50" cy="50" r="41"/><path d="M31 70q19-22 38 0M36 37v4M64 37v4"/>'],
+    ["Computer", '<rect x="16" y="18" width="68" height="47" rx="5"/><path d="M5 80h90"/>'],
+    ["Cadeau", '<path d="M15 45h70v43H15zM9 31h82v14H9zM50 31v57M50 31C27 31 27 10 40 13q9 3 10 18 1-15 10-18c13-3 13 18-10 18"/>'],
+    ["Kijken", '<path d="M6 50q44-52 88 0-44 52-88 0z"/><circle cx="50" cy="50" r="12" fill="#000"/>'],
+    ["Praten", '<path d="M50 14c24 0 42 13 42 31S74 76 50 76q-7 0-13-1L17 88l6-20Q8 58 8 45c0-18 18-31 42-31z"/><path d="M31 45v1M50 45v1M69 45v1" stroke-width="10"/>'],
+    ["Ster", '<path d="M50 8l12 27 30 3-22 20 6 30-26-15-26 15 6-30L8 38l30-3z" fill="#ffd21f"/>'],
+    ["Bankbiljet", '<rect x="6" y="27" width="88" height="46" rx="5"/><circle cx="50" cy="50" r="12"/><path d="M17 50h4M79 50h4"/>'],
+    ["Chatten", '<path d="M8 14h54v36H34L20 62V50H8z"/><path d="M68 34h24v36H80v12L66 70H42V58"/><path d="M22 32h1M35 32h1M48 32h1" stroke-width="9"/>'],
+    ["Bellen", '<path d="M24 10l16 22-10 11q10 20 28 28l11-10 22 16-9 13q-8 8-22 3C35 82 17 63 9 39q-5-14 3-22z"/><path d="M58 22q17 3 20 20M62 7q27 5 31 31"/>'],
+    ["Persoon", '<circle cx="50" cy="30" r="20"/><path d="M14 90v-8q0-26 36-26t36 26v8z"/>'],
+    ["Vrienden", '<circle cx="50" cy="25" r="13"/><circle cx="18" cy="36" r="10"/><circle cx="82" cy="36" r="10"/><path d="M29 85V68q0-19 21-19t21 19v17M6 85V68q0-14 16-14M94 85V68q0-14-16-14"/>'],
+    ["Adres", '<path d="M50 67C38 52 29 42 29 30a21 21 0 0 1 42 0c0 12-9 22-21 37z"/><circle cx="50" cy="30" r="7"/><path d="M24 62L8 91h84L76 62"/>'],
+    ["Kleding", '<path d="M32 13L9 28l11 19 10-5v45h40V42l10 5 11-19-23-15q-18 15-36 0z"/>'],
+    ["Kruis", '<path d="M18 18l64 64M82 18L18 82" stroke="#c9302c" stroke-width="16"/>'],
+    ["Geheim", '<circle cx="50" cy="50" r="41"/><path d="M34 36v3M66 36v3M32 60l36 18M68 60L32 78"/>'],
+    ["Boos", '<path d="M18 40q22 0 22-22M60 18q0 22 22 22M82 60q-22 0-22 22M40 82q0-22-22-22" stroke="#c9302c" stroke-width="10"/>'],
+    ["Drinken", '<path d="M16 22h68L50 58zM50 58v29M32 88h36M60 38l18-30"/>'],
+    ["Film", '<rect x="12" y="40" width="76" height="46" rx="4"/><path d="M12 40L9 24l73-14 3 15zM29 21l10 12M52 16l10 13M27 58h46M27 71h46"/>'],
+    ["Verjaardag", '<rect x="15" y="51" width="70" height="36" rx="6"/><path d="M15 64q9 10 18 0t17 0 18 0 17 0M50 51V33"/><path d="M50 12q9 11 0 16-9-5 0-16z" fill="#ffd21f"/>'],
+    ["Schoen", '<path d="M8 40q17 9 28-7l14 19q10 10 28 12 16 3 16 15H8z"/><path d="M42 42l-9 8M50 52l-9 7M8 68h86"/>'],
+    ["Microfoon", '<rect x="35" y="8" width="30" height="51" rx="15" fill="#000"/><path d="M22 45q0 29 28 29t28-29M50 74v17M33 91h34"/>'],
+    ["Stem", '<path d="M8 44v12M20 32v36M32 18v64M44 38v24M56 10v80M68 30v40M80 22v56M92 44v12"/>'],
+    ["Video", '<rect x="7" y="21" width="86" height="58" rx="15" fill="#c9302c" stroke="#c9302c"/><path d="M41 36v28l25-14z" fill="#fff" stroke="#fff"/>'],
+    ["Boek", '<path d="M50 24Q32 10 8 18v63q24-7 42 7 18-14 42-7V18q-24-8-42 6zM50 24v63M19 35l20 3M19 51l20 3M61 38l20-3M61 54l20-3"/>'],
+    ["Slim AI", '<path d="M30 90V72Q14 59 14 42 16 10 50 10q33 2 34 34l8 15h-8v15H66v16"/><circle cx="38" cy="33" r="5"/><circle cx="62" cy="43" r="5"/><circle cx="38" cy="56" r="5"/><path d="M43 34l14 8M57 46l-14 8"/>'],
+    ["Nep of echt", '<circle cx="42" cy="42" r="31"/><path d="M64 65l26 26" stroke-width="12"/><path d="M31 34q0-11 11-11t11 10q0 6-7 9t-4 9M42 61v1"/>']
+  ];
+
+  // Kant-en-klaar, gebaseerd op de situaties op de bestaande kaartjes. Het eerste pictogram komt op het scherm.
+  const COMBINATIES = [
+    ["Prijs betalen", "telefoon", ["Bankbiljet", "Cadeau"]],
+    ["Klik op de link", "telefoon", ["Klikken", "Pas op"]],
+    ["Onbekend nummer", "telefoon", ["Bellen", "Vraag"]],
+    ["Geld vragen", "telefoon", ["Chatten", "Bankbiljet", "Vraag"]],
+    ["Online winkel", "telefoon", ["Schoen", "Bankbiljet"]],
+    ["Lieve berichtjes", "telefoon", ["Chatten", "Verliefd", "Verliefd"]],
+    ["Boos worden", "telefoon", ["Chatten", "Verliefd", "Boos"]],
+    ["Geheim houden", "telefoon", ["Chatten", "Verliefd", "Geheim"]],
+    ["Adres delen", "telefoon", ["Adres", "Vraag"]],
+    ["Blote foto", "telefoon", ["Kleding", "Kruis"]],
+    ["Wachtwoord", "telefoon", ["Wachtwoord", "Vraag"]],
+    ["Afspreken", "telefoon", ["Persoon", "Drinken", "Blij"]],
+    ["Geen vrienden", "telefoon", ["Vrienden", "Kruis"]],
+    ["Nagemaakte stem", "telefoon", ["Stem", "Microfoon", "Vraag"]],
+    ["Filmpje echt?", "laptop", ["Video", "Nep of echt"]],
+    ["Huiswerk met AI", "laptop", ["Slim AI", "Boek"]]
+  ];
+  const MAX_PICTO = 4;
+  const vormVan = naam => (PICTOGRAMMEN.find(p => p[0] === naam) || [])[1];
+  // Speelse opstellingen per aantal: [links, boven, grootte, draaiing]. "hoog" is voor de voorkant,
+  // "breed" voor de antwoordkant, want daar is het vak lager.
+  const OPSTELLING = {
+    hoog: {
+      2: [[0, 0, 115, -14], [85, 80, 115, 14]],                                          // schuin onder elkaar
+      3: [[55, 0, 105, 0], [0, 95, 105, -15], [110, 95, 105, 15]],                       // driehoek
+      4: [[0, 12, 105, -15], [115, 0, 90, 12], [10, 125, 90, 14], [105, 105, 110, -10]]  // losjes gestrooid
+    },
+    breed: {
+      2: [[0, 0, 105, -14], [100, 35, 105, 14]],
+      3: [[0, 80, 115, -16], [92, 0, 125, 0], [195, 80, 115, 16]],                       // driehoek
+      4: [[0, 70, 115, -16], [80, 0, 115, 10], [172, 72, 115, -10], [250, 2, 115, 16]]  // golfje
+    }
+  };
+  // Een telefoon of laptop om het eerste pictogram heen. "plek" is waar dat pictogram op het scherm komt,
+  // "rond" zijn de plekken voor de andere pictogrammen: [links, boven, grootte, draaiing].
+  const SCHERMEN = {
+    telefoon: {
+      vorm: '<rect x="4" y="4" width="112" height="202" rx="18" fill="#000"/><rect x="13" y="24" width="94" height="154" fill="#fff" stroke="none"/><path d="M50 15h20" stroke="#fff" stroke-width="5"/><circle cx="60" cy="192" r="7" stroke="#fff" stroke-width="3"/>',
+      vak: [0, 0, 120, 210], plek: [19, 60, 82, 0],
+      rond: [[-92, 22, 82, -14], [130, 45, 82, 14], [-84, 125, 76, 10]]
+    },
+    laptop: {
+      vorm: '<rect x="22" y="6" width="166" height="118" rx="10" stroke-width="10"/><path d="M4 142h202l-18-18H22z"/>',
+      vak: [0, 0, 210, 148], plek: [60, 21, 90, 0],
+      rond: [[-85, 35, 82, -13], [212, 25, 82, 13], [-75, -55, 72, 10]]
+    }
+  };
+  const stukje = (naam, [x, y, maat, draai]) =>
+    `<g transform="translate(${x} ${y}) scale(${maat / 100}) rotate(${draai} 50 50) translate(7 7) scale(.86)">${vormVan(naam)}</g>`;
+
+  function pictoUrl(namen, vorm = "hoog", scherm = "") {
+    const n = namen.length, s = SCHERMEN[scherm];
+    let inhoud, vakken;
+    if (s) {
+      // Een kruis komt niet ernaast maar over het scherm heen, zoals op de bestaande kaartjes.
+      let vrij = 0;
+      const plekken = namen.map((naam, i) => i === 0 || naam === "Kruis" ? s.plek : s.rond[vrij++]);
+      inhoud = s.vorm + namen.map((naam, i) => stukje(naam, plekken[i])).join("");
+      vakken = [s.vak, ...s.rond.slice(0, vrij).map(([x, y, maat]) => [x, y, maat, maat])];
+    } else if (n === 1) {
+      inhoud = vormVan(namen[0]); vakken = [[0, 0, 100, 100]];
+    } else {
+      const plekken = OPSTELLING[vorm][n];
+      inhoud = namen.map((naam, i) => stukje(naam, plekken[i])).join("");
+      vakken = plekken.map(([x, y, maat]) => [x, y, maat, maat]);
+    }
+    const rand = s || n > 1 ? 6 : 0;
+    const x0 = Math.min(...vakken.map(v => v[0])) - rand, y0 = Math.min(...vakken.map(v => v[1])) - rand;
+    const b = Math.max(...vakken.map(v => v[0] + v[2])) + rand - x0, h = Math.max(...vakken.map(v => v[1] + v[3])) + rand - y0;
+    return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(
+      `<svg xmlns="http://www.w3.org/2000/svg" data-picto="${namen.join(",")}" data-scherm="${scherm}" width="${b * 3}" height="${h * 3}" viewBox="${x0} ${y0} ${b} ${h}" fill="none" stroke="#000" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">${inhoud}</svg>`);
+  }
+  // Wat zit er in dit plaatje? (leeg bij een eigen foto)
+  function pictoInfo(url) {
+    const tekst = url.startsWith("data:image/svg+xml") ? decodeURIComponent(url) : "";
+    const m = tekst.match(/data-picto="([^"]*)"/), s = tekst.match(/data-scherm="([^"]*)"/);
+    return { namen: m ? m[1].split(",").filter(vormVan) : [], scherm: s ? s[1] : "" };
+  }
+
+  // Uitklaplijst met pictogrammen. Blijft open zolang dit venster open is.
+  function pictoLijst(titel, gekozen, kies) {
+    const rij = maak("div", { className: "keuzes picto" });
+    for (const [naam] of PICTOGRAMMEN) {
+      const b = knop("", () => kies(naam));
+      b.append(maak("img", { src: pictoUrl([naam]), alt: "" }), naam);
+      b.setAttribute("aria-pressed", gekozen.includes(naam));
+      rij.append(b);
+    }
+    return uitklap("lijstOpen", titel, rij);
+  }
+  function uitklap(onthoud, titel, inhoud) {
+    const d = maak("details", { open: !!open[onthoud] }, [maak("summary", { textContent: titel }), inhoud]);
+    d.ontoggle = () => { if (open) open[onthoud] = d.open; };
+    return d;
+  }
+
   function plaatjeKiezer(k, veld, weghalen = "Plaatje weghalen") {
     const i = open.i;
     const invoer = maak("input", { type: "file", accept: "image/*", className: "hidden" });
@@ -648,6 +796,28 @@
     kies.ondrop = e => { e.preventDefault(); zetPlaatje(i, veld, e.dataTransfer.files[0]); };
     const uit = [invoer, kies];
     if (k[veld]) uit.push(knop(weghalen, () => { wijzig({ [veld]: "" }); vulVenster(); }, "breed"));
+    if (veld !== "teken") {
+      const vorm = veld === "plaatje" ? "hoog" : "breed";
+      const info = pictoInfo(k[veld]), gekozen = info.namen;
+      const scherm = gekozen.length ? info.scherm : open.scherm || "";
+      const zet = (namen, op) => { open.scherm = op; wijzig({ [veld]: namen.length ? pictoUrl(namen, vorm, op) : "" }); vulVenster(); };
+
+      const combis = maak("div", { className: "keuzes picto combi" });
+      for (const [naam, op, namen] of COMBINATIES) {
+        const url = pictoUrl(namen, vorm, op);
+        const b = knop("", () => zet(namen, op));
+        b.append(maak("img", { src: url, alt: "" }), naam);
+        b.setAttribute("aria-pressed", k[veld] === url);
+        combis.append(b);
+      }
+      const lijst = pictoLijst("Of gebruik een pictogram", gekozen, naam =>
+        zet(gekozen.includes(naam) ? gekozen.filter(x => x !== naam) : [...gekozen, naam].slice(-MAX_PICTO), scherm));
+      lijst.querySelector("summary").after(
+        keuzes([["", ["Los"]], ["telefoon", ["Op telefoon"]], ["laptop", ["Op laptop"]]], scherm, op => zet(gekozen, op)),
+        maak("p", { className: "hint", textContent: `Kies er tot ${MAX_PICTO}. Op een scherm komt de eerste erin, de rest eromheen.` }));
+      uit.unshift(maak("p", { className: "hint", textContent: "Kies een eigen plaatje:" }));
+      uit.push(uitklap("combiOpen", "Of kies een kant-en-klare combinatie", combis), lijst);
+    }
     return uit;
   }
 
@@ -656,6 +826,7 @@
 
   function vulVenster() {
     el("kop").textContent = `${NAMEN[open.soort]} \u00b7 kaartje ${open.i + 1}`;
+    const scroll = el("venster").scrollTop;
     el("inhoud").replaceChildren(...EDITORS[open.soort](kaartjes[open.i]));
     el("kop").classList.toggle("schuin", open.soort === "klein");
     const gelezen = GELEZEN.includes(open.soort);
@@ -670,6 +841,7 @@
     const volgende = open.route[open.route.indexOf(open.soort) + 1];
     if (volgende)
       el("inhoud").append(knop(`Volgende: ${NAMEN[volgende].toLowerCase()} \u2192`, () => openVak(open.i, volgende, open.route), "breed volgende"));
+    el("venster").scrollTop = scroll;
   }
 
   // Vaste onderdelen van het ontwerp: eerst vragen, zolang de standaard er nog staat.
